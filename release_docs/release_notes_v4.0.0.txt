@@ -1,0 +1,29 @@
+🚀 VLX Property v4.0.0 - Major Update
+
+✨ What's New:
+• Complete app optimization and performance improvements
+• Enhanced package security and app stability
+• Updated system architecture for better reliability
+• Improved user experience and interface responsiveness
+• Bug fixes and security enhancements
+
+🔧 Technical Improvements:
+• Updated app package structure for better security
+• Enhanced referral system functionality
+• Improved sharing and notification features
+• Better location services integration
+• Optimized database operations
+
+🐛 Bug Fixes:
+• Fixed app crashes on certain devices
+• Resolved login and registration issues
+• Improved property listing display
+• Fixed image loading and caching problems
+• Enhanced app startup performance
+
+📱 Compatibility:
+• Optimized for Android 6.0+ (API level 23+)
+• Improved support for latest Android versions
+• Better performance on older devices
+
+Thank you for using VLX Property! Update now to enjoy the latest features and improvements.

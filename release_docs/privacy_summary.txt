@@ -1,0 +1,26 @@
+Privacy & Data Handling Summary:
+
+Data Collection:
+• User registration information (name, email, phone)
+• Property search preferences and history
+• Location data (with permission) for location-based services
+• Device information for app optimization
+
+Data Usage:
+• Provide personalized property recommendations
+• Enable communication between users
+• Send relevant notifications and updates
+• Improve app performance and user experience
+
+Data Sharing:
+• No personal data sold to third parties
+• Limited sharing with trusted service providers
+• User data protected with industry-standard security
+
+User Rights:
+• Access and update personal information
+• Delete account and associated data
+• Control notification preferences
+• Manage location sharing settings
+
+For complete privacy policy, visit: [Your Privacy Policy URL]

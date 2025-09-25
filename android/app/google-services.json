@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "850761031658",
+    "project_id": "vlxp-a4672",
+    "storage_bucket": "vlxp-a4672.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:850761031658:android:b715b7b2359cad19e55c93",
+        "android_client_info": {
+          "package_name": "com.vlxhaina.vlx_property"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyALwY7D1EU4Leim8hzz2n7unuzDOYHozEA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

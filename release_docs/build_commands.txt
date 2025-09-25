@@ -1,0 +1,42 @@
+🔨 Build Commands for Release .aab with Custom Keystore
+
+STEP 1: Configure Keystore (REQUIRED - UPDATE PASSWORDS!)
+Update android/key.properties with your actual keystore details:
+storePassword=YOUR_KEYSTORE_PASSWORD
+keyPassword=YOUR_KEY_PASSWORD  
+keyAlias=YOUR_KEY_ALIAS
+storeFile=../orgnic_product_keystore
+
+STEP 2: Clean and Prepare
+flutter clean
+flutter pub get
+
+STEP 3: Build Release AAB (Signed with your keystore)
+flutter build appbundle --release
+
+STEP 4: Generated File Location
+build/app/outputs/bundle/release/app-release.aab
+
+STEP 5: Verify Build & Signing
+Check file size: Should be reasonable (under 150MB)
+Package name: com.vlx.vlx
+Version: 4.0.0 (versionCode: 5)
+Keystore: orgnic_product_keystore (SIGNED!)
+
+ALTERNATIVE - Build APK (if needed):
+flutter build apk --release --split-per-abi
+
+SIGNING VERIFICATION:
+jarsigner -verify -verbose -certs build/app/outputs/bundle/release/app-release.aab
+
+TROUBLESHOOTING:
+• If build fails with "keystore not found": Check orgnic_product_keystore file exists
+• If "wrong password": Update storePassword/keyPassword in key.properties
+• If "key alias not found": Update keyAlias in key.properties
+
+IMPORTANT NOTES:
+• Now using orgnic_product_keystore for signing
+• Ensure package name matches Play Store: com.vlx.vlx  
+• Version code must be higher than previous release
+• Test the build on a physical device before upload
+• Keep key.properties secure and don't commit passwords to git

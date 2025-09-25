@@ -1,0 +1,54 @@
+📋 Play Store Release Checklist for VLX Property v4.0.0
+
+✅ REQUIRED FILES & INFORMATION:
+
+1. 📱 App Bundle:
+   □ Release .aab file (signed with upload key)
+   □ File size under 150MB limit
+   □ Targeted SDK version compliance
+
+2. 📝 Text Content:
+   □ Release notes (What's new) - Max 500 characters
+   □ Short description - Max 80 characters  
+   □ Full description - Max 4000 characters
+   □ App title - Max 50 characters
+
+3. 🖼️ Visual Assets:
+   □ High-res icon (512x512 PNG)
+   □ Feature graphic (1024x500 PNG)
+   □ Screenshots (min 2, max 8 per device type)
+   □ Phone screenshots (16:9 or 9:16 ratio)
+
+4. 🔒 Legal & Privacy:
+   □ Privacy Policy URL
+   □ Target audience and content rating
+   □ Data safety form completion
+   □ App permissions justification
+
+5. 📊 Store Listing:
+   □ App category selection
+   □ Contact information
+   □ Developer/Company name
+   □ Support email/website
+
+6. 🎯 Release Configuration:
+   □ Release type (Production/Internal/Closed/Open testing)
+   □ Roll-out percentage (start with 20% recommended)
+   □ Countries/regions for release
+   □ Release timeline
+
+UPLOAD PROCESS STEPS:
+1. Go to Google Play Console
+2. Select your app (com.vlx.vlx)
+3. Navigate to "Production" release
+4. Click "Create new release"
+5. Upload signed .aab file
+6. Add release notes
+7. Review and confirm
+8. Submit for review
+
+📊 POST-UPLOAD:
+□ Monitor crash reports
+□ Check user reviews
+□ Track performance metrics
+□ Plan staged rollout increase
