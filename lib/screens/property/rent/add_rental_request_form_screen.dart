@@ -29,7 +29,7 @@ class _AddRentalRequestFormScreenState
   final _numPersonsController = TextEditingController();
   final _purposeController = TextEditingController();
 
-  // Common fields
+  // Common fields  For Approx Price : approx_price
   final _nameController = TextEditingController();
   final _addressController = TextEditingController();
   final _casteController = TextEditingController();

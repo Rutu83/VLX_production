@@ -15,6 +15,8 @@ import 'package:vlx_property/screens/dashboard/profile_screens/privacy_policy_sc
 import 'package:vlx_property/screens/dashboard/profile_screens/share_app.dart';
 import 'package:vlx_property/utils/colors.dart';
 
+import '../profile_screens/submit_query_screen.dart';
+
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -142,8 +144,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       _buildSettingsList(),
                       const SizedBox(height: 24),
                       _buildLogoutButton(),
-                      const SizedBox(height: 12),
-                      _buildDeleteAccButton(),
+
                     ],
                   ),
                 ),
@@ -434,6 +435,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   MaterialPageRoute(
                       builder: (_) => const HelpSupportScreen()))),
           _SettingsTile(
+            icon: Icons.rate_review_outlined,
+            title: 'Submit a Query / Complaint',
+            onTap: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const SubmitQueryScreen())),
+          ),
+          _SettingsTile(
               icon: Icons.privacy_tip_outlined,
               title: 'Privacy Policy',
               onTap: () => Navigator.push(
@@ -454,6 +461,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   context, MaterialPageRoute(builder: (_) => const ShareApp()));
               // Get the referral code from the global appStore
             },
+          ),
+          _SettingsTile(
+            icon: Icons.remove_circle,
+            title: 'Delete Account',
+            isLast: true,
+            onTap: _handleDeleteAccount,
           ),
         ],
       ),
@@ -480,23 +493,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   /// Builds a functional logout button.
-  Widget _buildDeleteAccButton() {
-    return SizedBox(
-      width: double.infinity,
-      child: OutlinedButton.icon(
-        icon: const Icon(Icons.no_accounts_sharp),
-        label: Text('Delete Account', style: GoogleFonts.poppins()),
-        onPressed: _handleDeleteAccount,
-        style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          foregroundColor: Colors.red.shade700,
-          side: BorderSide(color: Colors.red.shade200),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      ),
-    );
-  }
+  // Widget _buildDeleteAccButton() {
+  //   return SizedBox(
+  //     width: double.infinity,
+  //     child: OutlinedButton.icon(
+  //       icon: const Icon(Icons.no_accounts_sharp),
+  //       label: Text('Delete Account', style: GoogleFonts.poppins()),
+  //       onPressed: _handleDeleteAccount,
+  //       style: OutlinedButton.styleFrom(
+  //         padding: const EdgeInsets.symmetric(vertical: 12),
+  //         foregroundColor: Colors.red.shade700,
+  //         side: BorderSide(color: Colors.red.shade200),
+  //         shape:
+  //             RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+  //       ),
+  //     ),
+  //   );
+  // }
 }
 
 // --- HELPER WIDGETS ---

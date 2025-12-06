@@ -76,30 +76,25 @@ class _ShareAppState extends State<ShareApp> {
     if (_referralCode.isEmpty) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content:
-                Text("Could not generate referral link. Please try again.")),
+        const SnackBar(content: Text("Could not generate referral link. Please try again.")),
       );
       return;
     }
 
-    // --- 1. CONSTRUCT THE TEXT AND LINK ---
+    // 1) Build a proper Play Store referrer link
     const String referralParamKey = 'referral_code';
-    final String encodedParams =
-        Uri.encodeComponent('$referralParamKey=$_referralCode');
-
     final String referralLink =
-        'https://play.google.com/store/apps/details?id=$_appPackageName&referrer=$encodedParams';
+        'https://play.google.com/store/apps/details?id=$_appPackageName'
+        '&referrer=${Uri.encodeComponent('$referralParamKey=$_referralCode')}';
 
+    // 2) Concatenate the full message in ONE assignment (no dangling string!)
     final String shareText =
         'Discover VLX - The ultimate platform to buy, sell, and rent! 🏡🚗\n\n'
-        'I\'m using VLX to find everything from properties and rentals to vehicles and domestic animals. It\'s a great way to connect with the community.\n\n';
-    'Sign up using my code to get exclusive benefits!\n\n'
-        'My Referral Code: *$_referralCode* 🔑\n\n'
-        'Download the app now:\n'
-        '$referralLink';
+        "I'm using VLX to find everything from properties and rentals to vehicles and domestic animals.\n\n"
+        'Sign up using my code to get exclusive benefits!\n'
+        'Download the app now: $referralLink\n\n';
 
-    // --- 2. TRY TO SHARE WITH IMAGE, FALLBACK TO TEXT-ONLY ---
+    // 3) Share with image; fallback to text-only
     try {
       final ByteData bytes = await rootBundle.load(_appLogoAssetPath);
       final Uint8List list = bytes.buffer.asUint8List();
@@ -111,13 +106,11 @@ class _ShareAppState extends State<ShareApp> {
       await Share.shareXFiles(
         [XFile(file.path)],
         text: shareText,
-        subject: 'Join me on VLX!', // <-- UPDATED
+        subject: 'Join me on VLX!',
       );
     } catch (e) {
-      if (kDebugMode) {
-        print('Error sharing with image: $e');
-      }
-      await Share.share(shareText, subject: 'Join me on VLX!'); // <-- UPDATED
+      if (kDebugMode) print('Error sharing with image: $e');
+      await Share.share(shareText, subject: 'Join me on VLX!');
     }
   }
 

@@ -258,7 +258,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                               keyboardType: TextInputType.emailAddress,
                               style: const TextStyle(color: Colors.white),
                               decoration: buildInputDecoration(
-                                  'Email Address (Optional)',
+                                  'Email Address',
                                   Icons.email_outlined),
                               validator: (v) {
                                 if (v != null &&
@@ -274,7 +274,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                               keyboardType: TextInputType.phone,
                               style: const TextStyle(color: Colors.white),
                               decoration: buildInputDecoration(
-                                  'Mobile Number (Optional)',
+                                  'Mobile Number',
                                   Icons.phone_outlined),
                               inputFormatters: [
                                 FilteringTextInputFormatter.digitsOnly

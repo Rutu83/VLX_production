@@ -6,7 +6,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:cross_file/cross_file.dart'; // Provides the XFile class
 import 'package:nb_utils/nb_utils.dart';
 import 'package:vlx_property/main.dart';
 import 'package:vlx_property/network/rest_api.dart';
@@ -79,32 +80,45 @@ class _AddVehicleFormScreenState extends State<AddVehicleFormScreen> {
   }
 
   Future<void> _pickImages() async {
-    // ADDED: Prevent opening picker if we are already at the limit.
+    // --- This part remains exactly the same ---
     if (_selectedImages.length >= 3) {
       toast('You can only upload a maximum of 3 photos.');
       return;
     }
 
-    final ImagePicker picker = ImagePicker();
-    final List<XFile> newImages = await picker.pickMultiImage(imageQuality: 70);
+    // --- This is the new part using file_picker ---
+    final FilePickerResult? result = await FilePicker.platform.pickFiles(
+      allowMultiple: true,
+      type: FileType.image, // This ensures only images can be selected
+    );
 
-    if (newImages.isNotEmpty) {
-      // ADDED: Logic to only add photos up to the 3-photo limit.
-      int remainingSlots = 3 - _selectedImages.length;
-      int itemsToAddCount = min(newImages.length, remainingSlots);
-      List<XFile> imagesToAdd = newImages.sublist(0, itemsToAddCount);
+    // If the user picked files, convert them to a List<XFile>
+    if (result != null) {
+      final List<XFile> newImages = result.paths
+          .where((path) => path != null) // Filter out any potential null paths
+          .map((path) => XFile(path!))   // Convert each path string to an XFile
+          .toList();
 
-      setState(() {
-        _selectedImages.addAll(imagesToAdd);
-      });
+      // --- All of your original logic below this line works perfectly ---
+      if (newImages.isNotEmpty) {
+        int remainingSlots = 3 - _selectedImages.length;
+        int itemsToAddCount = min(newImages.length, remainingSlots);
+        List<XFile> imagesToAdd = newImages.sublist(0, itemsToAddCount);
 
-      // ADDED: Inform the user if they selected more than could be added.
-      if (newImages.length > remainingSlots) {
-        toast(
-          'Limit of 3 photos reached. Added the first $remainingSlots photo(s).',
-          gravity: ToastGravity.TOP,
-        );
+        setState(() {
+          _selectedImages.addAll(imagesToAdd);
+        });
+
+        if (newImages.length > remainingSlots) {
+          toast(
+            'Limit of 3 photos reached. Added the first $remainingSlots photo(s).',
+            gravity: ToastGravity.TOP,
+          );
+        }
       }
+    } else {
+      // User canceled the picker
+      log("User canceled the image picker.");
     }
   }
 

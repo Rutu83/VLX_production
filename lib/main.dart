@@ -1,6 +1,6 @@
 import 'dart:async';
 
-// import 'package:firebase_core/firebase_core.dart'; // Commented out - Firebase not configured
+// import 'package:firebase_core/firebase_core.dart';
 // import 'package:firebase_messaging/firebase_messaging.dart'; // Commented out - Firebase not configured  
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -22,7 +22,6 @@ final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
 Future<void> main() async {
   // 1. Ensure Flutter bindings are initialized
   WidgetsFlutterBinding.ensureInitialized();
-  
   // 2. Set preferred orientations
   await SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
@@ -72,8 +71,8 @@ Future<void> main() async {
   //   log("App will continue without Firebase features");
   // }
 
-  // 10. Run the app
-  runApp(const MyApp());
+          // 10. Run the app
+          runApp(const MyApp());
 }
 
 // Firebase notifications setup commented out - Firebase not configured

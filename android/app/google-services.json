@@ -7,6 +7,25 @@
   "client": [
     {
       "client_info": {
+        "mobilesdk_app_id": "1:850761031658:android:041a76afe4417aabe55c93",
+        "android_client_info": {
+          "package_name": "com.vlx.vlx"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyALwY7D1EU4Leim8hzz2n7unuzDOYHozEA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
         "mobilesdk_app_id": "1:850761031658:android:b715b7b2359cad19e55c93",
         "android_client_info": {
           "package_name": "com.vlxhaina.vlx_property"

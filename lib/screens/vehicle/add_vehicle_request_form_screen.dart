@@ -172,17 +172,7 @@ class _AddVehicleRequestFormScreenState
                         Icons.phone_android_outlined,
                         keyboardType: TextInputType.phone),
                     const Divider(height: 10, thickness: 0.5),
-                    Text(
-                      'Note: Registration for six month',
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.poppins(
-                        fontSize: 15,
-                        fontStyle: FontStyle.italic,
-                        color:
-                            Colors.grey[700], // A subtle, readable grey color
-                      ),
-                    ),
-                    const Divider(height: 20, thickness: 0.5),
+
                     _buildSubmitSection(),
                   ],
                 ),

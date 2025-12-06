@@ -4,7 +4,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:cross_file/cross_file.dart'; // Provides the XFile class
 import 'package:nb_utils/nb_utils.dart';
 import 'package:vlx_property/model/list_property.dart'; // Use the correct Listing model
 import 'package:vlx_property/network/rest_api.dart'; // Import rest_api
@@ -93,8 +94,29 @@ class _EditRentalListingScreenState extends State<EditRentalListingScreen> {
   }
 
   Future<void> _pickImages() async {
-    final newImages = await ImagePicker().pickMultiImage();
-    if (newImages.isNotEmpty) setState(() => _images.addAll(newImages));
+    // Use FilePicker to allow the user to select multiple images.
+    final FilePickerResult? result = await FilePicker.platform.pickFiles(
+      allowMultiple: true,
+      type: FileType.image, // Restrict the file picker to only show images
+    );
+
+    // Check if the user selected any files.
+    if (result != null) {
+      // Convert the FilePicker result (List<PlatformFile>) to the
+      // List<XFile> format your code already uses.
+      final List<XFile> newImages = result.paths
+          .where((path) => path != null) // Ensure the path isn't null
+          .map((path) => XFile(path!))   // Convert the path string to an XFile
+          .toList();
+
+      // This part of your logic remains unchanged.
+      if (newImages.isNotEmpty) {
+        setState(() => _images.addAll(newImages));
+      }
+    } else {
+      // User canceled the picker
+      log('User canceled picking images.');
+    }
   }
 
   // --- MODIFIED: Integrated the API call ---

@@ -1,6 +1,7 @@
-// --- (MODIFICATION) --- Add necessary imports and the Base URL
+import 'dart:math'; // Added for distance calculation
+
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:collection/collection.dart'; // <-- ADDED FOR GROUPING
+import 'package:collection/collection.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -12,15 +13,26 @@ import 'package:vlx_property/model/buyer_request_model.dart';
 import 'package:vlx_property/model/inquiry_item_model.dart';
 import 'package:vlx_property/model/list_property.dart';
 import 'package:vlx_property/model/pending_inquery_group_model.dart';
-import 'package:vlx_property/model/pending_request_match_model.dart';
 import 'package:vlx_property/network/rest_api.dart';
 import 'package:vlx_property/utils/colors.dart';
 import 'package:vlx_property/utils/widgets/full_screen_image_viewer.dart';
+import '../../property/buyer_seller_selection_screen.dart';
 
 const String BASE_IMAGE_URL = 'https://propertyvlx.in/storage/app/public/';
 
 class RequestsScreen extends StatefulWidget {
-  const RequestsScreen({super.key});
+  // 🔹 Buyer request location (for distance in “For Buyer” tab)
+  final double? buyerLat;
+  final double? buyerLng;
+  final String? buyerAddress;
+
+  const RequestsScreen({
+    super.key,
+    this.buyerLat,
+    this.buyerLng,
+    this.buyerAddress,
+  });
+
   @override
   State<RequestsScreen> createState() => _RequestsScreenState();
 }
@@ -30,6 +42,8 @@ class _RequestsScreenState extends State<RequestsScreen>
   late TabController _tabController;
   bool _isLoading = true;
 
+  // --- State variable for the buyer tab is now a simple List<Listing> ---
+  List<Listing> _forBuyerMatches = [];
   List<InquiryItem> _pendingItems = [];
   List<InquiryItem> _allApprovedItems = [];
   List<InquiryItem> _rejected = [];
@@ -37,7 +51,7 @@ class _RequestsScreenState extends State<RequestsScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 4, vsync: this);
     _fetchAllData();
   }
 
@@ -45,17 +59,19 @@ class _RequestsScreenState extends State<RequestsScreen>
     if (mounted) setState(() => _isLoading = true);
     try {
       final results = await Future.wait([
-        getPendingInquiries(),
+        getPendingMatchesForBuyer(), // For Buyer - Returns List<Listing>
+        getPendingInquiries(), // For Seller
         getApprovedRequests(),
         getRejectedRequests(),
       ]);
-      if (mounted) {
-        setState(() {
-          _pendingItems = results[0];
-          _allApprovedItems = results[1];
-          _rejected = results[2];
-        });
-      }
+      if (!mounted) return;
+      setState(() {
+        print('print ------ ${results[0]}');
+        _forBuyerMatches = results[0] as List<Listing>;
+        _pendingItems = results[1] as List<InquiryItem>;
+        _allApprovedItems = results[2] as List<InquiryItem>;
+        _rejected = results[3] as List<InquiryItem>;
+      });
     } catch (e) {
       if (mounted) {
         toast('Failed to load data: ${e.toString()}', bgColor: Colors.red);
@@ -90,7 +106,7 @@ class _RequestsScreenState extends State<RequestsScreen>
       return;
     }
     final uri =
-        Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng');
+    Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng');
     try {
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri);
@@ -100,6 +116,39 @@ class _RequestsScreenState extends State<RequestsScreen>
     } catch (e) {
       toast('Error launching maps: ${e.toString()}', bgColor: Colors.red);
     }
+  }
+
+  // --- Helper to dial a phone number ---
+  Future<void> _dialNumber(String? phoneNumber) async {
+    if (phoneNumber.isEmptyOrNull) {
+      toast('Contact number is not available.');
+      return;
+    }
+    final Uri dialUri = Uri(scheme: 'tel', path: phoneNumber);
+    try {
+      if (await canLaunchUrl(dialUri)) {
+        await launchUrl(dialUri);
+      } else {
+        toast('Could not open the dialer.');
+      }
+    } catch (e) {
+      toast('An error occurred: ${e.toString()}', bgColor: Colors.red);
+    }
+  }
+
+  // --- Helper to calculate distance between two coordinates ---
+  double _calculateDistance(
+      double? lat1, double? lon1, double? lat2, double? lon2) {
+    if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) {
+      return -1;
+    }
+    var p = 0.017453292519943295; // Math.PI / 180
+    var c = cos;
+    var a = 0.5 -
+        c((lat2 - lat1) * p) / 2 +
+        c(lat1 * p) * c(lat2 * p) * (1 - c((lon2 - lon1) * p)) / 2;
+    double distanceInKm = 12742 * asin(sqrt(a)); // 2 * R; R = 6371 km
+    return distanceInKm;
   }
 
   @override
@@ -125,14 +174,15 @@ class _RequestsScreenState extends State<RequestsScreen>
         centerTitle: true,
         bottom: TabBar(
           controller: _tabController,
-          isScrollable: true,
+          isScrollable: false,
           indicatorColor: primaryColor,
           labelColor: primaryColor,
           unselectedLabelColor: colorScheme.onSurfaceVariant,
           labelStyle: GoogleFonts.poppins(fontWeight: FontWeight.w600),
           unselectedLabelStyle: GoogleFonts.poppins(),
           tabs: const [
-            Tab(text: 'Pending'),
+            Tab(text: 'For Buyer'),
+            Tab(text: 'For Seller'),
             Tab(text: 'Approved'),
             Tab(text: 'Rejected'),
           ],
@@ -142,16 +192,65 @@ class _RequestsScreenState extends State<RequestsScreen>
         child: _isLoading
             ? const Center(child: CircularProgressIndicator())
             : TabBarView(
-                controller: _tabController,
-                children: [
-                  _buildPendingInquiriesTab(_pendingItems),
-                  _buildActionedTab(_allApprovedItems, 'approved'),
-                  _buildActionedTab(_rejected, 'rejected'),
-                ],
-              ),
+          controller: _tabController,
+          children: [
+            _buildForBuyerTab(_forBuyerMatches),
+            _buildPendingInquiriesTab(_pendingItems),
+            _buildActionedTab(_allApprovedItems, 'approved'),
+            _buildActionedTab(_rejected, 'rejected'),
+          ],
+        ),
       ),
     );
   }
+
+  // --- UPDATED “FOR BUYER” TAB: shows distance using buyerLat/buyerLng ---
+  Widget _buildForBuyerTab(List<Listing> data) {
+    final filtered = data.where((l) {
+      final t = l.listingType.toLowerCase();
+      return t == 'property' ||
+          t == 'rent' ||
+          t == 'pg_hostel' ||
+          t == 'vehicle' ||
+          t == 'animal';
+    }).toList();
+
+    return _buildTabContent(
+      data: filtered,
+      emptyIcon: Icons.search_off_rounded,
+      emptyTitle: "No Property Matches",
+      emptyMessage: "We couldn't find any properties matching your requests.",
+      itemBuilder: (context, index) {
+        final listing = filtered[index];
+
+        // buyer request ↔ property distance
+        String? distanceText;
+        if (widget.buyerLat != null &&
+            widget.buyerLng != null &&
+            listing.latitude != null &&
+            listing.longitude != null) {
+          final d = _calculateDistance(
+            widget.buyerLat,
+            widget.buyerLng,
+            listing.latitude,
+            listing.longitude,
+          );
+          if (d >= 0) {
+            distanceText =
+            d < 1 ? '${(d * 1000).toStringAsFixed(0)} m away' : '${d.toStringAsFixed(1)} km away';
+          }
+        }
+        return _BuyerMatchCard(
+          listing: listing,
+          onSendInquiry: () => _handleAction(listing.id, 0, 'approved'),
+          distanceText: distanceText,
+          buyerAddress: widget.buyerAddress,
+        );
+      },
+    );
+  }
+
+  // --- ALL ORIGINAL METHODS BELOW ARE RESTORED AND PRESERVED ---
 
   Widget _buildUniversalInfoCard({
     required Widget header,
@@ -209,12 +308,13 @@ class _RequestsScreenState extends State<RequestsScreen>
     );
   }
 
-  Widget _buildTabContent<T>(
-      {required List<T> data,
-      required IconData emptyIcon,
-      required String emptyTitle,
-      required String emptyMessage,
-      required Widget Function(BuildContext, int) itemBuilder}) {
+  Widget _buildTabContent<T>({
+    required List<T> data,
+    required IconData emptyIcon,
+    required String emptyTitle,
+    required String emptyMessage,
+    required Widget Function(BuildContext, int) itemBuilder,
+  }) {
     if (data.isEmpty) {
       return _buildEmptyState(
           icon: emptyIcon, title: emptyTitle, message: emptyMessage);
@@ -234,8 +334,7 @@ class _RequestsScreenState extends State<RequestsScreen>
       data: data,
       emptyIcon: Icons.hourglass_empty_rounded,
       emptyTitle: "No Pending Items",
-      emptyMessage:
-          "You have no new customer inquiries or potential property matches.",
+      emptyMessage: "You have no new customer inquiries for your listings.",
       itemBuilder: (context, index) {
         final pendingItem = data[index].pendingItem;
         if (pendingItem == null) return const SizedBox.shrink();
@@ -245,10 +344,6 @@ class _RequestsScreenState extends State<RequestsScreen>
           return _buildSellerViewCardGroup(sellerData);
         }
 
-        final buyerData = pendingItem.buyerFlowData;
-        if (pendingItem.flow == 'buyer_initiated' && buyerData != null) {
-          return _buildBuyerViewCardGroup(buyerData);
-        }
         return const SizedBox.shrink();
       },
     );
@@ -277,12 +372,11 @@ class _RequestsScreenState extends State<RequestsScreen>
 
     if (type == 'approved') {
       final allApproved =
-          data.map((item) => item.actionedItem).whereNotNull().toList();
+      data.map((item) => item.actionedItem).whereNotNull().toList();
 
       final viewerIsSellerItems = <ActionedInquiry>[];
       final viewerIsBuyerItems = <ActionedInquiry>[];
 
-      // --- THIS IS THE CORRECTED LOGIC ---
       for (final item in allApproved) {
         if (item.listing?.sellerId.toString() == appStore.userId.toString()) {
           viewerIsSellerItems.add(item);
@@ -293,7 +387,7 @@ class _RequestsScreenState extends State<RequestsScreen>
 
       final groupedByProperty = groupBy<ActionedInquiry, int>(
         viewerIsSellerItems,
-        (item) => item.listing!.id,
+            (item) => item.listing!.id,
       );
 
       final groupedKeys = groupedByProperty.keys.toList();
@@ -306,7 +400,8 @@ class _RequestsScreenState extends State<RequestsScreen>
       return RefreshIndicator(
         onRefresh: _fetchAllData,
         child: ListView.builder(
-          padding: const EdgeInsets.symmetric(vertical: 16.0, horizontal: 12.0),
+          padding:
+          const EdgeInsets.symmetric(vertical: 16.0, horizontal: 12.0),
           itemCount: totalItems,
           itemBuilder: (context, index) {
             if (index < groupedKeys.length) {
@@ -347,25 +442,7 @@ class _RequestsScreenState extends State<RequestsScreen>
             'Inquiries for: ${property.listingType.capitalizeFirstLetter()} - ${property.propertyType.capitalizeFirstLetter()}'),
         ...item.inquiries
             .map((request) =>
-                _buildIndividualPendingInquiryCard(request, property))
-            .toList(),
-      ],
-    );
-  }
-
-  Widget _buildBuyerViewCardGroup(PendingRequestMatch item) {
-    final request = item.request;
-    if (request == null) return const SizedBox.shrink();
-
-    final title =
-        'Matches for: ${request.requestType.capitalizeFirstLetter()} - ${request.subType.capitalizeFirstLetter()}';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildGroupHeader(title),
-        ...item.matchedListings
-            .map((listing) =>
-                _buildIndividualMatchedListingCard(listing, request))
+            _buildIndividualPendingInquiryCard(request, property))
             .toList(),
       ],
     );
@@ -396,26 +473,6 @@ class _RequestsScreenState extends State<RequestsScreen>
         positiveColor: primaryColor,
         onPositive: () => _handleAction(property.id, request.id, 'approved'),
         onNegative: () => _handleAction(property.id, request.id, 'rejected'),
-      ),
-    );
-  }
-
-  Widget _buildIndividualMatchedListingCard(
-      Listing listing, BuyerRequest request) {
-    return _buildUniversalInfoCard(
-      listing: listing,
-      header: _buildCardHeader(
-        icon: _getIconForListing(listing),
-        iconBgColor: primaryColor.withOpacity(0.1),
-        iconColor: primaryColor,
-        title: "Potential Match Found",
-        subtitle: 'From seller: ${listing.sellerName}',
-      ),
-      actions: _buildCardActions(
-        positiveText: 'Show Interest',
-        negativeText: 'Not Interested',
-        onPositive: () => _handleAction(listing.id, request.id, 'approved'),
-        onNegative: () => _handleAction(listing.id, request.id, 'rejected'),
       ),
     );
   }
@@ -452,9 +509,9 @@ class _RequestsScreenState extends State<RequestsScreen>
         } else {
           title = 'Approved:  $propSubType - $propType';
         }
-        showItemSpecifics = true; // Show listing details
+        showItemSpecifics = true;
         showDescription = false;
-        showImageGallery = false; // Hide image gallery on seller side
+        showImageGallery = false;
         detailsTitle = "Buyer's Details";
         contactDetails = _buildBuyerDetailsForSellerView(buyerRequest, listing);
         mapTapHandler = null;
@@ -469,7 +526,7 @@ class _RequestsScreenState extends State<RequestsScreen>
         showDescription = true;
         showImageGallery = true;
         detailsTitle = "Seller's Details";
-        contactDetails = _buildSellerDetailsForBuyerView(listing);
+        contactDetails = _buildSellerDetailsForBuyerView(listing, buyerRequest);
         mapTapHandler = () => _launchMaps(listing.latitude, listing.longitude);
       } else {
         title = 'Request Rejected';
@@ -489,19 +546,19 @@ class _RequestsScreenState extends State<RequestsScreen>
       header: _buildCardHeader(
         leadingWidget: isApproved
             ? Container(
-                width: 44,
-                height: 44,
-                padding: const EdgeInsets.all(1),
-                decoration: BoxDecoration(
-                  color: primaryColor.withOpacity(0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: const CircleAvatar(
-                  radius: 32,
-                  backgroundColor: Colors.white,
-                  backgroundImage: AssetImage('assets/logo.jpg'),
-                ),
-              )
+          width: 44,
+          height: 44,
+          padding: const EdgeInsets.all(1),
+          decoration: BoxDecoration(
+            color: primaryColor.withOpacity(0.1),
+            shape: BoxShape.circle,
+          ),
+          child: const CircleAvatar(
+            radius: 32,
+            backgroundColor: Colors.white,
+            backgroundImage: AssetImage('assets/logo.jpg'),
+          ),
+        )
             : null,
         icon: isApproved ? null : Icons.cancel_outlined,
         iconBgColor: theme.colorScheme.error.withOpacity(0.1),
@@ -513,58 +570,44 @@ class _RequestsScreenState extends State<RequestsScreen>
       ),
       requesterDetailsTitle: detailsTitle,
       requesterDetailsContent: contactDetails,
-      actions: isApproved
+      actions: !isApproved
           ? Padding(
-              padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: primaryColor,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  icon: const Icon(Icons.call_outlined, size: 20),
-                  label: Text(
-                    viewerIsSeller ? 'Contact Buyer' : 'Contact Seller',
-                    style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-                  ),
-                  onPressed: () async {
-                    final String? phoneNumber = viewerIsSeller
-                        ? buyerRequest.requesterMobile
-                        : listing.sellerMobile;
-                    if (phoneNumber.isEmptyOrNull) {
-                      toast('Contact number is not available.');
-                      return;
-                    }
-                    final Uri dialUri = Uri(scheme: 'tel', path: phoneNumber);
-                    try {
-                      if (await canLaunchUrl(dialUri)) {
-                        await launchUrl(dialUri);
-                      } else {
-                        toast('Could not open the dialer.');
-                      }
-                    } catch (e) {
-                      toast('An error occurred: ${e.toString()}',
-                          bgColor: Colors.red);
-                    }
-                  },
-                ),
-              ),
-            )
-          : Padding(
-              padding: const EdgeInsets.only(top: 8.0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton.icon(
-                      icon: const Icon(Icons.delete_forever_outlined, size: 18),
-                      label: const Text('Dismiss'),
-                      onPressed: () => toast('Dismissed'),
-                      style: TextButton.styleFrom(
-                          foregroundColor: theme.colorScheme.error))
-                ],
-              ),
+        padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
+        child: SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: primaryColor,
+              padding: const EdgeInsets.symmetric(vertical: 12),
             ),
+            icon: const Icon(Icons.call_outlined, size: 20),
+            label: Text(
+              viewerIsSeller ? 'Contact Buyer' : 'Contact Seller',
+              style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+            ),
+            onPressed: () async {
+              final String? phoneNumber = viewerIsSeller
+                  ? buyerRequest.requesterMobile
+                  : listing.sellerMobile;
+              _dialNumber(phoneNumber);
+            },
+          ),
+        ),
+      )
+          : Padding(
+        padding: const EdgeInsets.only(top: 8.0),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            TextButton.icon(
+                icon: const Icon(Icons.delete_forever_outlined, size: 18),
+                label: const Text('Dismiss'),
+                onPressed: () => toast('Dismissed'),
+                style: TextButton.styleFrom(
+                    foregroundColor: theme.colorScheme.error))
+          ],
+        ),
+      ),
     );
   }
 
@@ -573,7 +616,7 @@ class _RequestsScreenState extends State<RequestsScreen>
     if (listing == null) return const SizedBox.shrink();
 
     final buyerRequests =
-        inquiries.map((i) => i.buyerRequest).whereNotNull().toList();
+    inquiries.map((i) => i.buyerRequest).whereNotNull().toList();
     if (buyerRequests.isEmpty) return const SizedBox.shrink();
 
     String title =
@@ -636,24 +679,7 @@ class _RequestsScreenState extends State<RequestsScreen>
                   'Contact ${buyerRequest.requesterName.split(' ').first}',
                   style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
                 ),
-                onPressed: () async {
-                  final String? phoneNumber = buyerRequest.requesterMobile;
-                  if (phoneNumber.isEmptyOrNull) {
-                    toast('Contact number is not available.');
-                    return;
-                  }
-                  final Uri dialUri = Uri(scheme: 'tel', path: phoneNumber);
-                  try {
-                    if (await canLaunchUrl(dialUri)) {
-                      await launchUrl(dialUri);
-                    } else {
-                      toast('Could not open the dialer.');
-                    }
-                  } catch (e) {
-                    toast('An error occurred: ${e.toString()}',
-                        bgColor: Colors.red);
-                  }
-                },
+                onPressed: () => _dialNumber(buyerRequest.requesterMobile),
               ),
             ),
           ),
@@ -666,6 +692,17 @@ class _RequestsScreenState extends State<RequestsScreen>
       BuyerRequest buyerRequest, Listing listing) {
     final details = <Widget>[];
 
+    // Distance
+    final distance = _calculateDistance(buyerRequest.latitude,
+        buyerRequest.longitude, listing.latitude, listing.longitude);
+    if (distance >= 0) {
+      String distanceText = distance < 1
+          ? '${(distance * 1000).toStringAsFixed(0)} m'
+          : '${distance.toStringAsFixed(1)} km';
+      details.add(_buildDetailRow(
+          Icons.social_distance_outlined, 'Distance', '$distanceText away'));
+    }
+
     details.add(_buildDetailRow(
         Icons.person_outline, 'Contact Name', buyerRequest.requesterName));
 
@@ -674,8 +711,8 @@ class _RequestsScreenState extends State<RequestsScreen>
           listing.price.toString()));
     }
 
-    details.add(_buildDetailRow(
-        Icons.phone_outlined, 'Mobile', buyerRequest.requesterMobile ?? 'N/A'));
+    details.add(_buildClickablePhoneRow(
+        Icons.phone_outlined, 'Mobile', buyerRequest.requesterMobile));
 
     details.add(_buildDetailRow(Icons.home_outlined, "Buyer's Address",
         buyerRequest.requesterAddress ?? 'N/A'));
@@ -704,13 +741,25 @@ class _RequestsScreenState extends State<RequestsScreen>
     return details;
   }
 
-  List<Widget> _buildSellerDetailsForBuyerView(Listing listing) {
+  List<Widget> _buildSellerDetailsForBuyerView(
+      Listing listing, BuyerRequest buyerRequest) {
     final details = <Widget>[];
+
+    // Distance
+    final distance = _calculateDistance(buyerRequest.latitude,
+        buyerRequest.longitude, listing.latitude, listing.longitude);
+    if (distance >= 0) {
+      String distanceText = distance < 1
+          ? '${(distance * 1000).toStringAsFixed(0)} m'
+          : '${distance.toStringAsFixed(1)} km';
+      details.add(_buildDetailRow(
+          Icons.social_distance_outlined, 'Distance', '$distanceText away'));
+    }
 
     details.add(_buildDetailRow(
         Icons.person_outline, 'Contact Name', listing.sellerName));
-    details.add(
-        _buildDetailRow(Icons.phone_outlined, 'Mobile', listing.sellerMobile));
+    details.add(_buildClickablePhoneRow(
+        Icons.phone_outlined, 'Mobile', listing.sellerMobile));
     details.add(_buildDetailRow(
         Icons.home_outlined, 'Address', listing.sellerAddress ?? 'N/A'));
 
@@ -731,8 +780,22 @@ class _RequestsScreenState extends State<RequestsScreen>
 
   List<Widget> _buildRequesterDetails(BuyerRequest request, Listing listing) {
     final details = <Widget>[];
+
+    final distance = _calculateDistance(request.latitude, request.longitude,
+        listing.latitude, listing.longitude);
+    if (distance >= 0) {
+      String distanceText = distance < 1
+          ? '${(distance * 1000).toStringAsFixed(0)} m'
+          : '${distance.toStringAsFixed(1)} km';
+      details.add(_buildDetailRow(
+          Icons.social_distance_outlined, 'Distance', '$distanceText away'));
+    }
+
     details.add(_buildDetailRow(
         Icons.person_outline, 'Contact Name', request.requesterName));
+
+    details.add(_buildClickablePhoneRow(
+        Icons.phone_outlined, 'Mobile', request.requesterMobile));
 
     details.add(_buildDetailRow(
         Icons.home_outlined, 'Address', request.requesterAddress ?? 'N/A'));
@@ -741,8 +804,8 @@ class _RequestsScreenState extends State<RequestsScreen>
     if (listingType == 'property' ||
         listingType == 'rent' ||
         listingType == 'pg/hostel') {
-      details.add(_buildDetailRow(
-          Icons.group_work_outlined, 'Caste', request.requesterCaste ?? 'N/A'));
+      details.add(_buildDetailRow(Icons.group_work_outlined, 'Caste',
+          request.requesterCaste ?? 'N/A'));
       details.add(_buildDetailRow(Icons.temple_hindu_outlined, 'Religion',
           request.requesterReligion ?? 'N/A'));
       details.add(_buildDetailRow(Icons.flag_outlined, 'Nationality',
@@ -825,7 +888,7 @@ class _RequestsScreenState extends State<RequestsScreen>
           final listingTypeLower = listing.listingType.toLowerCase();
           final propertyTypeLower = listing.propertyType.toLowerCase();
           final commercialSubtypeLower =
-              listing.commercialSubtype?.toLowerCase();
+          listing.commercialSubtype?.toLowerCase();
 
           if (listingTypeLower == 'rent' || listingTypeLower == 'pg_hostel') {
             priceLabel = 'Rent';
@@ -910,8 +973,6 @@ class _RequestsScreenState extends State<RequestsScreen>
     return details;
   }
 
-  // --- WIDGETS ---
-
   Widget _buildSection({required String title, required List<Widget> content}) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -927,21 +988,22 @@ class _RequestsScreenState extends State<RequestsScreen>
   }
 
   Widget _buildBaseCard({required Widget child}) => Card(
-        clipBehavior: Clip.antiAlias,
-        elevation: 2,
-        shadowColor: Colors.black.withOpacity(0.05),
-        color: Colors.white,
-        margin: const EdgeInsets.only(bottom: 16.0),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        child: child,
-      );
+    clipBehavior: Clip.antiAlias,
+    elevation: 2,
+    shadowColor: Colors.black.withOpacity(0.05),
+    color: Colors.white,
+    margin: const EdgeInsets.only(bottom: 16.0),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    child: child,
+  );
 
-  Widget _buildCardActions(
-          {required String positiveText,
-          required String negativeText,
-          required VoidCallback onPositive,
-          required VoidCallback onNegative,
-          Color? positiveColor}) =>
+  Widget _buildCardActions({
+    required String positiveText,
+    required String negativeText,
+    required VoidCallback onPositive,
+    required VoidCallback onNegative,
+    Color? positiveColor,
+  }) =>
       Padding(
           padding: const EdgeInsets.only(top: 8.0, bottom: 8.0),
           child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
@@ -1018,7 +1080,7 @@ class _RequestsScreenState extends State<RequestsScreen>
     Widget? badge,
   }) {
     assert(leadingWidget != null || icon != null,
-        'Must provide either a leadingWidget or an icon.');
+    'Must provide either a leadingWidget or an icon.');
 
     final titleText = Text(
       title,
@@ -1033,6 +1095,8 @@ class _RequestsScreenState extends State<RequestsScreen>
         fontSize: 12,
         color: Theme.of(context).colorScheme.onSurfaceVariant,
       ),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
     );
 
     final List<Widget> contentChildren;
@@ -1082,6 +1146,66 @@ class _RequestsScreenState extends State<RequestsScreen>
     );
   }
 
+  Widget _buildClickablePhoneRow(
+      IconData icon, String label, String? phoneNumber) {
+    if (phoneNumber.isEmptyOrNull) {
+      return _buildDetailRow(icon, label, 'N/A');
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12.0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Icon(icon, color: primaryColor, size: 20),
+          const SizedBox(width: 16),
+          Expanded(
+            flex: 2,
+            child: Text(
+              label,
+              style: GoogleFonts.poppins(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            flex: 3,
+            child: InkWell(
+              onTap: () => _dialNumber(phoneNumber),
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4.0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        phoneNumber!,
+                        style: GoogleFonts.poppins(
+                          fontWeight: FontWeight.w600,
+                          color: primaryColor,
+                        ),
+                        textAlign: TextAlign.end,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Icon(
+                      Icons.phone_in_talk_outlined,
+                      color: primaryColor,
+                      size: 18,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildDetailRow(IconData icon, String label, String value) => Padding(
       padding: const EdgeInsets.only(bottom: 12.0),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1103,9 +1227,9 @@ class _RequestsScreenState extends State<RequestsScreen>
       ]));
 
   Widget _buildEmptyState(
-          {required IconData icon,
-          required String title,
-          required String message}) =>
+      {required IconData icon,
+        required String title,
+        required String message}) =>
       Center(
           child: Padding(
               padding: const EdgeInsets.all(32.0),
@@ -1123,9 +1247,475 @@ class _RequestsScreenState extends State<RequestsScreen>
                         style: GoogleFonts.poppins(
                             fontSize: 16,
                             color:
-                                Theme.of(context).colorScheme.onSurfaceVariant),
+                            Theme.of(context).colorScheme.onSurfaceVariant),
                         textAlign: TextAlign.center),
                   ])));
+}
+
+// --- CARD WIDGET FOR THE BUYER TAB (WITH DISTANCE) ---
+class _BuyerMatchCard extends StatelessWidget {
+  final Listing listing;
+  final VoidCallback onSendInquiry;
+  final String? distanceText; // e.g. “2.3 km away”
+  final String? buyerAddress;
+
+  const _BuyerMatchCard({
+    required this.listing,
+    required this.onSendInquiry,
+    this.distanceText,
+    this.buyerAddress,
+  });
+
+  Future<void> _dialNumber(String? phoneNumber) async {
+    if (phoneNumber.isEmptyOrNull) {
+      toast('Contact number is not available.');
+      return;
+    }
+    final Uri dialUri = Uri(scheme: 'tel', path: phoneNumber);
+    try {
+      if (await canLaunchUrl(dialUri)) {
+        await launchUrl(dialUri);
+      } else {
+        toast('Could not open the dialer.');
+      }
+    } catch (e) {
+      toast('An error occurred: ${e.toString()}', bgColor: Colors.red);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    String title =
+        '${listing.listingType.capitalizeFirstLetter()} - ${listing.propertyType.capitalizeFirstLetter()}';
+    if (listing.propertySubType != null && listing.propertySubType!.isNotEmpty) {
+      title =
+      '${listing.propertyType.capitalizeFirstLetter()} ${listing.propertySubType!.capitalizeFirstLetter()}';
+    }
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      elevation: 2,
+      shadowColor: Colors.black.withOpacity(0.05),
+      color: Colors.white,
+      margin: const EdgeInsets.only(bottom: 16.0),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            child: _buildCardHeader(
+              context: context,
+              icon: _getIconForListing(listing),
+              title: title,
+              subtitle: listing.address,
+            ),
+          ),
+          _CardImageGallery(listing: listing),
+          _buildDetailsSection(context),
+          const Divider(height: 1, indent: 16, endIndent: 16),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDetailsSection(BuildContext context) {
+    final listing = this.listing;
+    final type = listing.listingType.toLowerCase();
+    final details = <Widget>[];
+    String pretty(String? s) => (s ?? '').trim().capitalizeFirstLetter();
+
+    // DISTANCE (Property ↔ Buyer request)
+    if (distanceText != null) {
+      details.add(
+        Row(
+          children: [
+            const Icon(Icons.social_distance_outlined,
+                size: 18, color: AppColors.primary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                distanceText.toString(),
+                style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+      );
+      details.add(const SizedBox(height: 10));
+    }
+
+    // PROPERTY ADDRESS
+    if (listing.address.isNotEmpty &&
+        listing.address != 'No address provided') {
+      details.add(Row(
+        children: [
+          const Icon(Icons.location_on_outlined,
+              size: 18, color: AppColors.primary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              listing.address,
+              style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+              overflow: TextOverflow.ellipsis,
+              maxLines: 2,
+            ),
+          ),
+        ],
+      ));
+      details.add(const SizedBox(height: 10));
+    }
+
+    // PROPERTY / RENT / PG
+    if (type == 'property' || type == 'rent' || type == 'pg_hostel') {
+      if (listing.listingType.isNotEmpty) {
+        details.add(_buildDetailRow(context, Icons.type_specimen_outlined,
+            'Listing For', listing.listingType.capitalizeFirstLetter()));
+      }
+
+      if (listing.propertyType.isNotEmpty) {
+        details.add(_buildDetailRow(context, Icons.business_center_outlined,
+            'Property Type', listing.propertyType.capitalizeFirstLetter()));
+      }
+
+      if ((listing.propertySubType ?? '').isNotEmpty) {
+        details.add(_buildDetailRow(context, Icons.category_outlined,
+            'Sub Type', listing.propertySubType!.capitalizeFirstLetter()));
+      }
+
+      if ((listing.condition ?? '').isNotEmpty) {
+        details.add(_buildDetailRow(context, Icons.construction_outlined,
+            'Condition', listing.condition!.capitalizeFirstLetter()));
+      }
+
+      if (listing.propertyType.toLowerCase() == 'commercial' &&
+          (listing.commercialSubtype ?? '').isNotEmpty) {
+        details.add(_buildDetailRow(context, Icons.store_mall_directory_outlined,
+            'Commercial Type', listing.commercialSubtype!));
+      }
+
+      if (listing.areaSqft != null && listing.areaSqft! > 0) {
+        details.add(_buildDetailRow(context, Icons.square_foot_outlined,
+            'Area (sqft)', listing.areaSqft.toString()));
+      }
+
+      if (listing.areaAcre != null && listing.areaAcre! > 0) {
+        details.add(_buildDetailRow(context, Icons.landscape_outlined,
+            'Area (acre)', listing.areaAcre.toString()));
+      }
+
+      if (listing.price != null) {
+        String priceLabel = 'Price';
+        String priceValue = '₹ ${listing.price}';
+        final listingTypeLower = listing.listingType.toLowerCase();
+        final propertyTypeLower = listing.propertyType.toLowerCase();
+        final commercialSubtypeLower = listing.commercialSubtype?.toLowerCase();
+
+        if (listingTypeLower == 'rent' || listingTypeLower == 'pg_hostel') {
+          priceLabel = 'Rent';
+          priceValue = '₹ ${listing.price} /month';
+        } else if (listingTypeLower == 'property' &&
+            propertyTypeLower == 'commercial') {
+          if (commercialSubtypeLower == 'land') {
+            priceValue = '₹ ${listing.price} /acr';
+          } else if (commercialSubtypeLower == 'plot') {
+            priceValue = '₹ ${listing.price} /sqft';
+          }
+        }
+
+        details.add(_buildDetailRow(
+            context, Icons.currency_rupee_outlined, priceLabel, priceValue));
+      }
+    }
+
+    // VEHICLE
+    else if (type == 'vehicle') {
+      if ((listing.vehicleBrand ?? '').isNotEmpty) {
+        details.add(_buildDetailRow(context, Icons.label_important_outline,
+            'Brand', pretty(listing.vehicleBrand)));
+      }
+      if ((listing.vehicleCompany ?? '').isNotEmpty) {
+        details.add(_buildDetailRow(context, Icons.directions_car_outlined,
+            'Model', pretty(listing.vehicleCompany)));
+      }
+      if (listing.modelYear != null) {
+        details.add(_buildDetailRow(context, Icons.calendar_today_outlined,
+            'Year', listing.modelYear.toString()));
+      }
+      if (listing.kmsDriven != null) {
+        details.add(_buildDetailRow(context, Icons.speed_outlined, 'KM Driven',
+            listing.kmsDriven.toString()));
+      }
+      if ((listing.fuelType ?? '').isNotEmpty) {
+        details.add(_buildDetailRow(context, Icons.local_gas_station_outlined,
+            'Fuel Type', pretty(listing.fuelType)));
+      }
+      if ((listing.vehicleNumber ?? '').isNotEmpty) {
+        details.add(_buildDetailRow(
+            context, Icons.pin_outlined, 'Reg. Number', listing.vehicleNumber!));
+      }
+      if ((listing.ownerNumber ?? '').isNotEmpty) {
+        details.add(_buildDetailRow(context, Icons.looks_one_outlined,
+            'Ownership', listing.ownerNumber!));
+      }
+      if (listing.price != null) {
+        details.add(_buildDetailRow(
+            context, Icons.currency_rupee_outlined, 'Price', '₹ ${listing.price}'));
+      }
+    }
+
+    // ANIMAL
+    else if (type == 'animal') {
+      details.add(_buildDetailRow(context, Icons.pets_outlined, 'Type Of Animal',
+          pretty(listing.propertyType)));
+      if (listing.animalAge != null) {
+        details.add(_buildDetailRow(
+            context, Icons.cake_outlined, 'Age', '${listing.animalAge} years'));
+      }
+      if ((listing.color ?? '').isNotEmpty) {
+        details.add(_buildDetailRow(
+            context, Icons.color_lens_outlined, 'Color', pretty(listing.color)));
+      }
+      if (listing.price != null) {
+        details.add(_buildDetailRow(
+            context, Icons.currency_rupee_outlined, 'Price', '₹ ${listing.price}'));
+      }
+    }
+
+    if (details.isEmpty) {
+      details.add(_buildDetailRow(
+          context, Icons.info_outline, 'Details', 'Not specified'));
+    }
+
+    // SELLER DETAILS
+    final sellerDetails = <Widget>[];
+
+    if ((listing.sellerName ?? '').isNotEmpty) {
+      sellerDetails.add(_buildDetailRow(
+          context, Icons.person_outline, 'Seller Name', listing.sellerName!));
+    }
+
+    if ((listing.sellerMobile ?? '').isNotEmpty) {
+      sellerDetails.add(
+        _buildDetailRow(
+          context,
+          Icons.phone_outlined,
+          'Mobile',
+          listing.sellerMobile!,
+        ),
+      );
+    }
+
+    if ((listing.sellerAddress ?? '').isNotEmpty) {
+      sellerDetails.add(_buildDetailRow(
+          context, Icons.home_outlined, 'Address', listing.sellerAddress!));
+    }
+
+    if ((listing.sellerCaste ?? '').isNotEmpty) {
+      sellerDetails.add(_buildDetailRow(
+          context, Icons.group_work_outlined, 'Caste', listing.sellerCaste!));
+    }
+
+    if ((listing.sellerReligion ?? '').isNotEmpty) {
+      sellerDetails.add(_buildDetailRow(
+          context, Icons.temple_hindu_outlined, 'Religion', listing.sellerReligion!));
+    }
+
+    if ((listing.sellerNationality ?? '').isNotEmpty) {
+      sellerDetails.add(_buildDetailRow(context, Icons.flag_outlined,
+          'Nationality', listing.sellerNationality!));
+    }
+
+    if ((listing.description ?? '').isNotEmpty) {
+      sellerDetails.add(
+        _buildDetailRow(
+          context,
+          Icons.description_outlined,
+          'Description',
+          listing.description!,
+        ),
+      );
+    }
+
+    // Optional: show buyer request address if passed
+    if (buyerAddress != null && buyerAddress!.trim().isNotEmpty) {
+      sellerDetails.add(
+        _buildDetailRow(
+          context,
+          Icons.my_location_outlined,
+          'Your Request Location',
+          buyerAddress!,
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            type == 'vehicle'
+                ? 'Vehicle Specifics'
+                : type == 'animal'
+                ? 'Animal Specifics'
+                : 'Property Specifics',
+            style: GoogleFonts.poppins(
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 12),
+          ...details,
+          const SizedBox(height: 20),
+          if (sellerDetails.isNotEmpty) ...[
+            Text(
+              "Seller Details",
+              style: GoogleFonts.poppins(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+            ),
+            const SizedBox(height: 12),
+            ...sellerDetails,
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDetailRow(
+      BuildContext context, IconData icon, String label, String value) {
+    if (label == 'Mobile' && value.isNotEmpty) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12.0),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Icon(icon, color: primaryColor, size: 20),
+            const SizedBox(width: 16),
+            Expanded(
+              flex: 2,
+              child: Text(
+                label,
+                style: GoogleFonts.poppins(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 3,
+              child: InkWell(
+                onTap: () => _dialNumber(value),
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4.0),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          value,
+                          style: GoogleFonts.poppins(
+                            fontWeight: FontWeight.w600,
+                            color: primaryColor,
+                          ),
+                          textAlign: TextAlign.end,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Icon(
+                        Icons.phone_in_talk_outlined,
+                        color: primaryColor,
+                        size: 18,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Padding(
+        padding: const EdgeInsets.only(bottom: 12.0),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, color: primaryColor, size: 20),
+          const SizedBox(width: 16),
+          Expanded(
+              flex: 2,
+              child: Text(label,
+                  style: GoogleFonts.poppins(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant))),
+          const SizedBox(width: 8),
+          Expanded(
+              flex: 3,
+              child: Text(value,
+                  style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+                  textAlign: TextAlign.end,
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 2)),
+        ]));
+  }
+
+  IconData _getIconForListing(Listing listing) {
+    switch (listing.listingType.toLowerCase()) {
+      case 'property':
+      case 'rent':
+      case 'pg/hostel':
+        return Icons.home_work_outlined;
+      case 'vehicle':
+        return Icons.directions_car_outlined;
+      case 'animal':
+        return Icons.pets_outlined;
+      default:
+        return Icons.category_outlined;
+    }
+  }
+
+  Widget _buildCardHeader(
+      {required BuildContext context,
+        required IconData icon,
+        required String title,
+        required String subtitle}) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+              color: primaryColor.withOpacity(0.1), shape: BoxShape.circle),
+          child: Icon(icon, color: primaryColor, size: 24),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title,
+                  style: GoogleFonts.poppins(
+                      fontSize: 16, fontWeight: FontWeight.w600),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 4),
+              Text(subtitle,
+                  style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _AddressDetailRow extends StatefulWidget {
@@ -1171,7 +1761,7 @@ class _AddressDetailRowState extends State<_AddressDetailRow> {
             flex: 2,
             child: Text('Location',
                 style:
-                    GoogleFonts.poppins(color: colorScheme.onSurfaceVariant)),
+                GoogleFonts.poppins(color: colorScheme.onSurfaceVariant)),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -1297,9 +1887,9 @@ class _CardImageGalleryState extends State<_CardImageGallery> {
                 MaterialPageRoute(
                   builder: (_) => FullScreenImageViewer(
                     imageProvider:
-                        CachedNetworkImageProvider(_imageUrls[_selectedIndex]),
+                    CachedNetworkImageProvider(_imageUrls[_selectedIndex]),
                     heroTag:
-                        'gallery_image_${widget.listing.id}_${_imageUrls[_selectedIndex]}',
+                    'gallery_image_${widget.listing.id}_${_imageUrls[_selectedIndex]}',
                   ),
                 ),
               );
@@ -1310,7 +1900,7 @@ class _CardImageGalleryState extends State<_CardImageGallery> {
                 borderRadius: BorderRadius.circular(12),
                 child: Hero(
                   tag:
-                      'gallery_image_${widget.listing.id}_${_imageUrls[_selectedIndex]}',
+                  'gallery_image_${widget.listing.id}_${_imageUrls[_selectedIndex]}',
                   child: CachedNetworkImage(
                     imageUrl: _imageUrls[_selectedIndex],
                     fit: BoxFit.cover,

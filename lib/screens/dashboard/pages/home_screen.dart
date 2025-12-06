@@ -5,7 +5,9 @@ import 'package:badges/badges.dart'
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:in_app_update/in_app_update.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:vlx_property/model/slider_item_model.dart';
 import 'package:vlx_property/network/rest_api.dart';
@@ -18,6 +20,8 @@ import 'package:vlx_property/screens/vehicle/vehicle_screen.dart';
 
 import '../../../main.dart';
 import '../../../utils/configs.dart';
+import '../../riding/ride_dashboard_screen.dart';
+import '../nearby_listings_screen.dart' hide BASE_IMAGE_URL;
 
 int _currentSliderIndex = 0;
 late Future<List<SliderItem>> _sliderFuture;
@@ -50,13 +54,71 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   int _unreadNotificationCount = 0;
+  AppUpdateInfo? _updateInfo;
+
+  void _navigateToNearbyListings() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const NearbyListingsScreen()),
+    );
+  }
 
   @override
   void initState() {
     super.initState();
     _sliderFuture = getActiveSliders();
+    _checkForUpdate();
 
     appStore.fetchUnreadCount();
+  }
+
+
+  Future<void> _checkForUpdate() async {
+    try {
+      final info = await InAppUpdate.checkForUpdate();
+      debugPrint('⚠️ ${info}');
+
+      if (info.updateAvailability == UpdateAvailability.updateAvailable) {
+        if (info.immediateUpdateAllowed) {
+          await InAppUpdate.performImmediateUpdate();
+        } else {
+          _redirectToPlayStore();
+        }
+      }
+    } catch (e) {
+      if (e is PlatformException && e.code == 'TASK_FAILURE') {
+        debugPrint('⚠️ Update not allowed — likely not Play Store build or restricted device.');
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Update not available right now. Please try again later.',
+            ),
+          ),
+        );
+      } else {
+        debugPrint('Error checking update: $e');
+      }
+    }
+  }
+
+
+
+  void _startImmediateUpdate() {
+    InAppUpdate.performImmediateUpdate().catchError((e) {
+      print("Error performing update: $e");
+      _redirectToPlayStore();
+    });
+  }
+
+  void _redirectToPlayStore() async {
+    String playStoreUrl =
+        "https://play.google.com/store/apps/details?id=com.vlx.vlx";
+
+    if (await canLaunch(playStoreUrl)) {
+      await launch(playStoreUrl);
+    } else {
+      print("Could not launch Play Store.");
+    }
   }
 
   Future<void> _navigateToNotifications() async {
@@ -179,7 +241,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 },
               ),
               const SizedBox(height: 8),
-
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                child: _buildExploreNearbyCard(),
+              ),
+              const SizedBox(height: 8),
               // --- The rest of the content has its own padding ---
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20.0),
@@ -257,26 +323,45 @@ class _HomeScreenState extends State<HomeScreen> {
                             );
                           },
                         ),
-                        // _buildCategoryCard(
-                        //   icon: Icons.pets_outlined,
-                        //   title: 'Domestic Animal',
-                        //   subtitle: 'Buy or Sell Pets',
-                        //   gradient: const LinearGradient(
-                        //       colors: [
-                        //         Color(0xFF4DB6AC), // Light Teal
-                        //         Color(0xFF00796B) // Deep Teal/Green
-                        //       ],
-                        //       begin: Alignment.topLeft,
-                        //       end: Alignment.bottomRight),
-                        //   onTap: () {
-                        //     Navigator.push(
-                        //       context,
-                        //       MaterialPageRoute(
-                        //           builder: (context) =>
-                        //               const DomesticAnimalScreen()),
-                        //     );
-                        //   },
-                        // ),
+                        _buildCategoryCard(
+                          icon: Icons.pets_outlined,
+                          title: 'Dairy/Farming Related Animal',
+                          subtitle: 'ખરીદ-વેચાણ, આરોગ્ય',
+                          gradient: const LinearGradient(
+                              colors: [
+                                Color(0xFF4DB6AC), // Light Teal
+                                Color(0xFF00796B) // Deep Teal/Green
+                              ],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight),
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (context) =>
+                                      const DomesticAnimalScreen()),
+                            );
+                          },
+                        ),
+                        _buildCategoryCard(
+                          icon: Icons.alt_route, // A great icon for ride sharing/routes
+                          title: 'Traveling',
+                          subtitle: 'Find a Traveler',
+                          gradient: const LinearGradient(
+                              colors: [
+                                Color(0xFF26A69A), // Teal
+                                Color(0xFF00ACC1)  // Cyan
+                              ],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight),
+                          onTap: () {
+                            // This will navigate to the entry screen of your new module
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const RideDashboardScreen()),
+                            );
+                          },
+                        ),
                       ],
                     ),
                     const SizedBox(height: 20),
@@ -289,6 +374,66 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+
+  // --- NEW WIDGET FOR THE EXPLORE CARD ---
+  Widget _buildExploreNearbyCard() {
+    return GestureDetector(
+      onTap: _navigateToNearbyListings,
+      child: Container(
+        padding: const EdgeInsets.all(20.0),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF43A047), Color(0xFF1DE9B6)], // Green to Teal gradient
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF1DE9B6).withOpacity(0.4),
+              blurRadius: 10,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Explore Nearby',
+                    style: GoogleFonts.poppins(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Find properties, vehicles & more in your area.',
+                    style: GoogleFonts.poppins(
+                      color: Colors.white.withOpacity(0.9),
+                      fontSize: 14,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 16),
+            const Icon(
+              Icons.travel_explore_rounded,
+              color: Colors.white,
+              size: 50,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
 
   // --- REBUILT RESPONSIVE CARD WIDGET ---
   Widget _buildCategoryCard({

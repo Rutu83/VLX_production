@@ -2,14 +2,18 @@ import 'dart:io'; // For File
 
 import 'package:dotted_border/dotted_border.dart'; // For the "add image" button
 import 'package:flutter/material.dart';
+import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:image_picker/image_picker.dart'; // For picking images
+import 'package:file_picker/file_picker.dart';
+import 'package:cross_file/cross_file.dart'; // Provides the XFile class
 import 'package:nb_utils/nb_utils.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:vlx_property/main.dart';
 import 'package:vlx_property/model/list_property.dart'; // Using the same Listing model
 import 'package:vlx_property/network/rest_api.dart';
 import 'package:vlx_property/utils/location_picker_screen.dart';
+import 'package:path/path.dart' as p;
 
 // Enum for Vehicle Condition
 enum VehicleCondition { new_vehicle, resale }
@@ -27,7 +31,7 @@ class _EditVehicleListingScreenState extends State<EditVehicleListingScreen> {
   final _formKey = GlobalKey<FormState>();
 
   // --- STATE FOR IMAGE MANAGEMENT ---
-  final _picker = ImagePicker();
+  // final _picker = ImagePicker();
   // This list holds both existing image URLs (String) and new image Files (File)
   final List<dynamic> _images = [];
 
@@ -101,17 +105,49 @@ class _EditVehicleListingScreenState extends State<EditVehicleListingScreen> {
     setState(() => _selectedLocation = result);
   }
 
+  // This assumes you have a state variable like: final List<File> _images = [];
+
   Future<void> _pickImages() async {
     try {
-      final List<XFile> pickedFiles = await _picker.pickMultiImage(
-        imageQuality: 80, // Compress images slightly
+      // 1. PICK: Use file_picker to select multiple images
+      final FilePickerResult? result = await FilePicker.platform.pickFiles(
+        allowMultiple: true,
+        type: FileType.image,
       );
-      if (pickedFiles.isNotEmpty) {
-        setState(() {
-          for (var file in pickedFiles) {
-            _images.add(File(file.path));
+
+      if (result != null) {
+        // A temporary list to hold the newly compressed files
+        final List<File> newCompressedImages = [];
+        final tempDir = await getTemporaryDirectory();
+
+        // 2. COMPRESS: Loop through each picked file and compress it
+        for (final path in result.paths) {
+          if (path != null) {
+            // Create a unique target path in the temporary directory for the compressed file
+            final String targetPath = p.join(tempDir.path, "${DateTime.now().millisecondsSinceEpoch}-${p.basename(path)}");
+
+            // Compress the file at the original path and save it to the target path
+            final XFile? compressedXFile = await FlutterImageCompress.compressAndGetFile(
+              path,
+              targetPath,
+              quality: 80, // Your desired quality
+            );
+
+            if (compressedXFile != null) {
+              newCompressedImages.add(File(compressedXFile.path));
+            }
           }
-        });
+        }
+
+        // 3. UPDATE STATE: Add all the new compressed files to the state list at once
+        if (newCompressedImages.isNotEmpty) {
+          setState(() {
+            _images.addAll(newCompressedImages);
+          });
+        }
+      } else {
+        // User canceled the picker
+        log('User canceled picking images.');
       }
     } catch (e) {
       toast('Error picking images: ${e.toString()}', bgColor: Colors.red);
@@ -183,8 +219,7 @@ class _EditVehicleListingScreenState extends State<EditVehicleListingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    String title =
-        'Edit ${widget.listing.listingType?.capitalizeFirstLetter()} Listing';
+    String title = 'Edit ${widget.listing.listingType?.capitalizeFirstLetter()} Listing';
 
     return Scaffold(
       backgroundColor: Colors.white,

@@ -3,11 +3,15 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:flutter_mobx/flutter_mobx.dart'; // Import MobX
-import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:cross_file/cross_file.dart'; // Provides the XFile class
 import 'package:nb_utils/nb_utils.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:vlx_property/main.dart';
 import 'package:vlx_property/network/rest_api.dart'; // For global appStore
+import 'package:path/path.dart' as p;
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -36,16 +40,35 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   Future<void> _pickImage() async {
-    final ImagePicker picker = ImagePicker();
-    final XFile? pickedImage = await picker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 60, // Compress image to reduce upload size
+    // 1. Pick a single image file using file_picker
+    final FilePickerResult? result = await FilePicker.platform.pickFiles(
+      type: FileType.image,
     );
 
-    if (pickedImage != null) {
-      setState(() {
-        _pickedImageFile = File(pickedImage.path);
-      });
+    // 2. Check if the user actually picked a file
+    if (result != null && result.files.single.path != null) {
+      final String originalPath = result.files.single.path!;
+
+      // 3. Define a path for the compressed image in the app's temporary directory
+      final tempDir = await getTemporaryDirectory();
+      final targetPath = p.join(tempDir.path, "${DateTime.now().millisecondsSinceEpoch}_compressed.jpg");
+
+      // 4. Compress the image (This replaces imageQuality: 60)
+      final XFile? compressedXFile = await FlutterImageCompress.compressAndGetFile(
+        originalPath,
+        targetPath,
+        quality: 60, // Here is your 60% quality setting
+      );
+
+      // 5. Update the state with the NEW compressed file
+      if (compressedXFile != null) {
+        setState(() {
+          _pickedImageFile = File(compressedXFile.path);
+        });
+      }
+    } else {
+      // User canceled the picker
+      log('User canceled picking an image.');
     }
   }
 

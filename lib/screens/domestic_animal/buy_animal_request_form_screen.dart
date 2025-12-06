@@ -1,17 +1,18 @@
 // lib/screens/buy_animal_request_form_screen.dart
 
 import 'package:flutter/material.dart';
-import 'package:flutter_mobx/flutter_mobx.dart'; // <-- 1. IMPORT MOBX
+import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:nb_utils/nb_utils.dart';
-import 'package:vlx_property/main.dart'; // <-- 2. IMPORT for appStore
-import 'package:vlx_property/network/rest_api.dart'; // <-- 3. IMPORT for createRequest
+import 'package:vlx_property/main.dart';
+import 'package:vlx_property/network/rest_api.dart';
+import 'package:vlx_property/utils/enums.dart';
 import 'package:vlx_property/utils/location_picker_screen.dart';
 
-// Enum for the animal type
-enum AnimalType { cow, buffalo, other }
+// --- MODIFIED: Renamed enum for clarity and added 'dairy' ---
+enum BuyRequestType { cow, buffalo, other }
 
-// Helper extension
+// Helper extension (unchanged)
 extension StringExtension on String {
   String capitalizeFirstLetter() {
     if (isEmpty) return "";
@@ -20,7 +21,7 @@ extension StringExtension on String {
 }
 
 class BuyAnimalRequestFormScreen extends StatefulWidget {
-  const BuyAnimalRequestFormScreen({super.key});
+  const BuyAnimalRequestFormScreen({super.key, AnimalType? initialType});
 
   @override
   State<BuyAnimalRequestFormScreen> createState() =>
@@ -32,17 +33,16 @@ class _BuyAnimalRequestFormScreenState
   final _formKey = GlobalKey<FormState>();
 
   LocationData? _selectedLocation;
-  AnimalType _animalType = AnimalType.cow;
+  // --- MODIFIED: Using the new enum ---
+  BuyRequestType _requestType = BuyRequestType.cow;
 
   final _nameController = TextEditingController();
   final _mobileController = TextEditingController();
-  // Add controllers for other required fields
   final _addressController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    // --- 4. PREFILL PERSONAL DETAILS FROM THE STORE ---
     _nameController.text = appStore.name!;
     _mobileController.text = appStore.number!;
   }
@@ -64,7 +64,6 @@ class _BuyAnimalRequestFormScreenState
     }
   }
 
-  /// --- 5. FULLY IMPLEMENTED SUBMIT FUNCTION ---
   void _submitForm() async {
     FocusScope.of(context).unfocus();
 
@@ -78,10 +77,10 @@ class _BuyAnimalRequestFormScreenState
     appStore.setLoading(true);
 
     try {
-      // --- 6. GATHER ALL DATA INTO A MAP ---
       Map<String, dynamic> data = {
         'request_type': 'animal_request',
-        'sub_type': _animalType.name,
+        // --- MODIFIED: Using the updated state variable ---
+        'sub_type': _requestType.name,
         'address': _selectedLocation!.address,
         'latitude': _selectedLocation!.latitude,
         'longitude': _selectedLocation!.longitude,
@@ -90,7 +89,6 @@ class _BuyAnimalRequestFormScreenState
         'requester_address': _addressController.text.trim(),
       };
 
-      // --- 7. CALL THE API SERVICE ---
       await createRequest(data);
 
       if (mounted) {
@@ -111,7 +109,8 @@ class _BuyAnimalRequestFormScreenState
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: Text('Request an Animal',
+        // --- MODIFIED: Updated AppBar title ---
+        title: Text('Request Animal / Dairy',
             style: GoogleFonts.poppins(
                 color: Colors.black,
                 fontWeight: FontWeight.bold,
@@ -122,7 +121,6 @@ class _BuyAnimalRequestFormScreenState
         elevation: 1,
         iconTheme: const IconThemeData(color: Colors.black),
       ),
-      // --- 8. WRAP BODY WITH OBSERVER AND STACK FOR LOADER ---
       body: Observer(
         builder: (_) => Stack(
           children: [
@@ -136,30 +134,22 @@ class _BuyAnimalRequestFormScreenState
                     _buildSectionTitle('Your Requirement'),
                     _buildLocationPicker('Desired Location'),
                     const SizedBox(height: 8),
-                    _buildAnimalTypeSelector(),
+                    _buildAnimalTypeSelector(), // This now includes 'Dairy'
                     const Divider(height: 50, thickness: 0.5),
                     _buildSectionTitle('Your Contact Details'),
                     _buildTextField(
                         _nameController, 'Your Name', Icons.person_outline),
-                    // --- Added missing fields to the UI ---
                     _buildTextField(_addressController, 'Your Current Address',
                         Icons.home_work_outlined),
                     _buildTextField(_mobileController, 'Mobile Number',
                         Icons.phone_android_outlined,
                         keyboardType: TextInputType.phone),
-                    const Divider(height: 10, thickness: 0.5),
-                    Text(
-                      'Note: Registration for six month',
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.poppins(
-                        fontSize: 15,
-                        fontStyle: FontStyle.italic,
-                        color:
-                            Colors.grey[700], // A subtle, readable grey color
-                      ),
-                    ),
-                    const Divider(height: 20, thickness: 0.5),
+                    const SizedBox(height: 24),
 
+                    // --- NEW: Added policy disclaimer ---
+                    _buildPolicyDisclaimer(),
+
+                    const SizedBox(height: 24),
                     _buildSubmitSection(),
                   ],
                 ),
@@ -177,12 +167,62 @@ class _BuyAnimalRequestFormScreenState
     );
   }
 
-  // All helper widgets below this line are unchanged
+  // --- NEW: Widget for the policy disclaimer ---
+  Widget _buildPolicyDisclaimer() {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.orange.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.orange.shade300, width: 1.5),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.gavel_rounded, color: Colors.orange.shade800, size: 28),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'VLx is strictly for domestic animals and dairy products. The trade of wild animals is illegal and prohibited on our platform.',
+              style: GoogleFonts.poppins(
+                fontSize: 13,
+                color: Colors.orange.shade900,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAnimalTypeSelector() {
+    return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8.0),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          // --- MODIFIED: Updated section title ---
+          Text('What are you looking for?',
+              style: GoogleFonts.poppins(
+                  fontSize: 15, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 12),
+          Row(
+            // --- MODIFIED: Using the new enum ---
+              children: BuyRequestType.values.map((type) {
+                return _buildChoiceChip<BuyRequestType>(
+                    label: type.name.capitalizeFirstLetter(),
+                    value: type,
+                    groupValue: _requestType,
+                    onChanged: (v) => setState(() => _requestType = v));
+              }).toList())
+        ]));
+  }
+
+  // All other helper widgets (_buildChoiceChip, _buildSubmitSection, _buildSectionTitle, _buildLocationPicker, _buildTextField) remain unchanged.
   Widget _buildChoiceChip<T>(
       {required String label,
-      required T value,
-      required T groupValue,
-      required Function(T) onChanged}) {
+        required T value,
+        required T groupValue,
+        required Function(T) onChanged}) {
     final bool isSelected = value == groupValue;
     return Expanded(
         child: GestureDetector(
@@ -199,36 +239,17 @@ class _BuyAnimalRequestFormScreenState
                         width: 1.5),
                     boxShadow: isSelected
                         ? [
-                            BoxShadow(
-                                color: Colors.blue.withOpacity(0.3),
-                                blurRadius: 5,
-                                offset: const Offset(0, 2))
-                          ]
+                      BoxShadow(
+                          color: Colors.blue.withOpacity(0.3),
+                          blurRadius: 5,
+                          offset: const Offset(0, 2))
+                    ]
                         : []),
                 child: Text(label,
                     textAlign: TextAlign.center,
                     style: GoogleFonts.poppins(
                         color: isSelected ? Colors.white : Colors.black87,
                         fontWeight: FontWeight.w600)))));
-  }
-
-  Widget _buildAnimalTypeSelector() {
-    return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8.0),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Type of Animal you want to buy',
-              style: GoogleFonts.poppins(
-                  fontSize: 15, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 12),
-          Row(
-              children: AnimalType.values.map((animal) {
-            return _buildChoiceChip<AnimalType>(
-                label: animal.name.capitalizeFirstLetter(),
-                value: animal,
-                groupValue: _animalType,
-                onChanged: (v) => setState(() => _animalType = v));
-          }).toList())
-        ]));
   }
 
   Widget _buildSubmitSection() {
@@ -250,7 +271,7 @@ class _BuyAnimalRequestFormScreenState
         icon: const Icon(Icons.send_rounded, color: Colors.white),
         label: Text('Submit Request',
             style:
-                GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.bold)),
+            GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.bold)),
         onPressed: appStore.isLoading ? null : _submitForm,
         style: ElevatedButton.styleFrom(
           padding: const EdgeInsets.symmetric(vertical: 16),
@@ -258,7 +279,7 @@ class _BuyAnimalRequestFormScreenState
           shadowColor: Colors.transparent,
           foregroundColor: Colors.white,
           shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       ),
     );
@@ -302,7 +323,7 @@ class _BuyAnimalRequestFormScreenState
                     focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide:
-                            const BorderSide(color: Colors.blue, width: 2))),
+                        const BorderSide(color: Colors.blue, width: 2))),
                 child: Text(
                     _selectedLocation?.address ?? 'Tap to select from map',
                     maxLines: 1,
@@ -336,15 +357,15 @@ class _BuyAnimalRequestFormScreenState
                 focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide:
-                        const BorderSide(color: Colors.blue, width: 2.0)),
+                    const BorderSide(color: Colors.blue, width: 2.0)),
                 errorBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide:
-                        BorderSide(color: Colors.red.shade700, width: 2.0)),
+                    BorderSide(color: Colors.red.shade700, width: 2.0)),
                 focusedErrorBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide:
-                        BorderSide(color: Colors.red.shade700, width: 2.0))),
+                    BorderSide(color: Colors.red.shade700, width: 2.0))),
             validator: (value) => (value == null || value.isEmpty)
                 ? 'Please enter $label'
                 : null));

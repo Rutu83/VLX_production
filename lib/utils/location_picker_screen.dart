@@ -174,7 +174,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
       };
     } else {
       _initialCameraPosition =
-          const CameraPosition(target: LatLng(23.0225, 72.5714), zoom: 11.5);
+          const CameraPosition(target: LatLng(21.1458, 79.0882), zoom: 5.5);
     }
   }
 

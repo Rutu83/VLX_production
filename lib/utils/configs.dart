@@ -16,6 +16,9 @@ const String BASE_IMAGE_URL = 'https://propertyvlx.in/storage/app/public/';
 
 const DEFAULT_LANGUAGE = 'en';
 
+const String GOOGLE_PLACES_API_KEY = 'AIzaSyCrdYHLyxntzdGol8OjAPMVdYSxM2an5zE';
+
+
 void snackBarMsgShow(BuildContext context) {
   const snackBar = SnackBar(
     content: Text('Registration successful'),

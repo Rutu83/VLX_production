@@ -7,7 +7,12 @@ import 'package:vlx_property/screens/property/pg-hostel/add_pg_hostel_request_fo
 import 'package:vlx_property/utils/enums.dart';
 
 class PgHostelScreen extends StatelessWidget {
-  const PgHostelScreen({super.key});
+  final AccommodationType? initialType; // Add this parameter
+
+  const PgHostelScreen({
+    super.key,
+    this.initialType, // Make it optional
+  });
 
   @override
   Widget build(BuildContext context) {

@@ -8,6 +8,7 @@ import 'package:vlx_property/network/rest_api.dart'; // <-- 3. IMPORT your API f
 import 'package:vlx_property/screens/auth/forgot_password_screen.dart';
 import 'package:vlx_property/screens/auth/registration.dart';
 import 'package:vlx_property/screens/dashboard/dashboard_screen.dart';
+import 'package:vlx_property/screens/auth/phone_login_screen.dart'; // Import Phone Login
 // Note: You no longer need to import 'package:vlx_property/store/app_store.dart' here
 // because the global `appStore` instance is now imported from `main.dart`.
 
@@ -256,6 +257,29 @@ class _LoginScreenState extends State<LoginScreen> {
                                         fontSize: 18.sp)),
                               ),
                             ],
+                          ),
+                          SizedBox(height: 24.h),
+                          // TEMPORARY: Button to test New Phone Login
+                          OutlinedButton(
+                            onPressed: () => Navigator.pushReplacement(
+                              context,
+                              MaterialPageRoute(builder: (_) => const PhoneLoginScreen()),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              side: const BorderSide(color: Colors.white70),
+                              padding: EdgeInsets.symmetric(vertical: 12.h),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12.r),
+                              ),
+                            ),
+                            child: Text(
+                              'Try New Phone Login 📱',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 14.sp,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ),
                         ],
                       ),

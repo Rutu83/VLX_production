@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:vlx_property/main.dart'; // To access the global appStore
@@ -26,7 +27,12 @@ class SplashScreenState extends State<SplashScreen>
     );
     _fadeInAnimation =
         CurvedAnimation(parent: _animationController, curve: Curves.easeIn);
-    _animationController.forward().then((_) {
+    _animationController.forward().then((_) async {
+      try {
+        await Firebase.initializeApp();
+      } catch (e) {
+        debugPrint("Firebase Init Error: $e");
+      }
       _navigateUser();
     });
   }

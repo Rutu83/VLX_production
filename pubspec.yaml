@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 4.0.0+5
+version: 11.0.0+11
 
 environment:
   sdk: '>=3.4.3 <4.0.0'
@@ -40,7 +40,6 @@ dependencies:
   google_fonts: ^6.2.1
   shared_preferences: ^2.3.1
   http_parser: ^4.0.0
-  dio: ^5.0.0  # For downloading images
   path_provider: ^2.0.9
   nb_utils: ^7.0.4
   flutter_html: ^3.0.0-beta.2
@@ -57,9 +56,8 @@ dependencies:
   google_maps_flutter: ^2.5.0
   geocoding: ^2.1.1
   geolocator: ^10.1.0
-  image_picker: ^1.0.7
+  file_picker: ^10.3.3
   badges: ^3.1.2
-  google_places_flutter: ^2.0.4
   latlong2: ^0.9.1
   carousel_slider: ^5.1.1
   dotted_border: ^2.1.0 # For a nice-looking "add image" button
@@ -69,6 +67,22 @@ dependencies:
   timeago: ^3.6.0
   share_plus: ^7.2.1 # Or latest version
   auto_size_text: ^3.0.0
+  flutter_image_compress: ^2.2.0 # Add this for compression
+  intl: ^0.18.1 # Or the latest version you find on pub.dev
+  google_places_flutter: ^2.0.5
+  font_awesome_flutter: ^10.6.0
+  flutter_polyline_points: ^2.0.0     # To draw the route line on the map
+  flutter_google_maps_webservices: ^1.1.1
+  sliding_up_panel: ^2.0.0+1
+  dio: ^5.6.0
+  flutter_secure_storage: ^9.0.0
+  json_annotation: ^4.9.0
+  in_app_update: ^4.2.5
+  firebase_auth: ^6.1.2
+  cloud_firestore: ^6.1.0
+
+
+
 
 
 
@@ -86,6 +100,7 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^3.0.0
+  json_serializable: ^6.8.0
   # --- MOBX CODE GENERATION DEPENDENCIES ---
   build_runner: ^2.4.8 # or your version
   mobx_codegen: ^2.6.1

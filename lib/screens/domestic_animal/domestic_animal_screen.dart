@@ -12,7 +12,7 @@ class DomesticAnimalScreen extends StatelessWidget {
       backgroundColor: Colors.white,
       appBar: AppBar(
         title: Text(
-          'Domestic Animals',
+          'Domestic Animals & Dairy', // Updated AppBar title for clarity
           style: GoogleFonts.poppins(
               color: Colors.black, fontWeight: FontWeight.bold),
         ),
@@ -28,7 +28,7 @@ class DomesticAnimalScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Animal Marketplace',
+                'Animal & Dairy Marketplace', // Updated main title
                 style: GoogleFonts.poppins(
                   fontSize: 26,
                   fontWeight: FontWeight.bold,
@@ -37,7 +37,8 @@ class DomesticAnimalScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'Are you looking to buy or sell an animal?',
+                // Updated subtitle
+                'Buy or sell domestic animals & dairy products.',
                 style: GoogleFonts.poppins(
                   fontSize: 16,
                   color: Colors.grey.shade600,
@@ -50,8 +51,8 @@ class DomesticAnimalScreen extends StatelessWidget {
                     child: _buildGridCard(
                       context: context,
                       icon: Icons.shopping_cart_outlined,
-                      title: 'Buy an Animal',
-                      subtitle: 'Post your requirement',
+                      title: 'Find Farming Related Animals', // Updated card title
+                      subtitle: 'For dairy, farming, and other uses', // Updated card subtitle
                       gradient: const LinearGradient(
                         colors: [Color(0xFFF9A825), Color(0xFFE65100)],
                         begin: Alignment.topLeft,
@@ -62,7 +63,7 @@ class DomesticAnimalScreen extends StatelessWidget {
                           context,
                           MaterialPageRoute(
                             builder: (context) =>
-                                const BuyAnimalRequestFormScreen(),
+                            const BuyAnimalRequestFormScreen(),
                           ),
                         );
                       },
@@ -73,8 +74,8 @@ class DomesticAnimalScreen extends StatelessWidget {
                     child: _buildGridCard(
                       context: context,
                       icon: Icons.add_circle_outline,
-                      title: 'Sell an Animal',
-                      subtitle: 'List your animal for sale',
+                      title: 'Sell Farming Related Animals', // Updated card title
+                      subtitle: 'List your livestock or dairy items', // Updated card subtitle
                       gradient: const LinearGradient(
                         colors: [Color(0xFF69F0AE), Color(0xFF00BFA5)],
                         begin: Alignment.topLeft,
